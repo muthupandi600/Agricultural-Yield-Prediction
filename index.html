@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Crop Yield Prediction</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #1a4a1a, #2d7a2d); min-height: 100vh; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .lang-switch { text-align: right; margin-bottom: 10px; }
+        .lang-btn { padding: 8px 20px; margin-left: 10px; border: 2px solid white; background: transparent; color: white; border-radius: 20px; cursor: pointer; font-size: 0.9em; font-weight: 600; }
+        .lang-btn.active { background: white; color: #2d7a2d; }
+        .header { text-align: center; color: white; padding: 20px 0; }
+        .header h1 { font-size: 2.2em; margin-bottom: 10px; }
+        .header p { font-size: 1.1em; opacity: 0.9; }
+        .card { background: white; border-radius: 20px; padding: 30px; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .card h2 { color: #2d7a2d; margin-bottom: 20px; font-size: 1.4em; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { font-weight: 600; color: #333; margin-bottom: 8px; }
+        .form-group input, .form-group select { padding: 12px; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 1em; }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: #2d7a2d; }
+        .predict-btn { width: 100%; padding: 15px; background: linear-gradient(135deg, #2d7a2d, #45a845); color: white; border: none; border-radius: 12px; font-size: 1.2em; font-weight: 700; cursor: pointer; margin-top: 20px; }
+        .result-card { display: none; background: linear-gradient(135deg, #e8f5e9, #c8e6c9); border-radius: 20px; padding: 30px; margin-bottom: 20px; border: 2px solid #2d7a2d; }
+        .yield-display { text-align: center; margin-bottom: 20px; }
+        .yield-number { font-size: 3em; font-weight: 900; color: #1a4a1a; }
+        .yield-unit { font-size: 1em; color: #555; }
+        .rec-item { background: white; padding: 12px 15px; border-radius: 10px; margin-bottom: 10px; font-size: 0.95em; color: #333; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .footer { text-align: center; color: rgba(255,255,255,0.7); padding: 20px; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <button onclick="getLocation()">Get My Location</button>
+
+    <!-- </body> closing tag-க்கு முன்னாடி இதை paste பண்ணு -->
+    <script>
+    function getLocation() {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(sendLocation);
+        }
+    }
+    function sendLocation(position) {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        fetch('/location', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lat: lat, lon: lon })
+        })
+        .then(res => res.json())
+        .then(data => console.log(data));
+    }
+    </script>
+</body>
+    <div class="container">
+        <div class="lang-switch">
+            <button class="lang-btn active" onclick="setLang('ta', this)">Tamil</button>
+            <button class="lang-btn" onclick="setLang('en', this)">English</button>
+        </div>
+        <div class="header">
+            <h1 id="title">🌾 AI பயிர் விளைச்சல் கணிப்பு</h1>
+            <p id="subtitle">உங்கள் பயிரின் விளைச்சலை AI மூலம் கணிக்குங்கள்</p>
+        </div>
+        <div class="card">
+            <h2 id="form-title">📋 பயிர் தகவல்களை உள்ளிடுங்கள்</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label id="l-crop">🌱 பயிர் வகை</label>
+                    <select id="crop"></select>
+                </div>
+                <div class="form-group">
+                    <label id="l-rain">🌧️ மழையளவு (mm)</label>
+                    <input type="number" id="rainfall" value="120">
+                </div>
+                <div class="form-group">
+                    <label id="l-temp">🌡️ வெப்பநிலை (C)</label>
+                    <input type="number" id="temperature" value="28">
+                </div>
+                <div class="form-group">
+                    <label id="l-hum">💧 ஈரப்பதம் (%)</label>
+                    <input type="number" id="humidity" value="65">
+                </div>
+                <div class="form-group">
+                    <label id="l-ph">🌱 மண் pH</label>
+                    <input type="number" id="soil_ph" value="6.5" step="0.1">
+                </div>
+                <div class="form-group">
+                    <label id="l-fert">🌿 உரம் (kg/hectare)</label>
+                    <input type="number" id="fertilizer" value="50">
+                </div>
+            </div>
+            <button class="predict-btn" id="btn-predict" onclick="predict()">🔍 விளைச்சலை கணிக்க</button>
+        </div>
+        <div class="result-card" id="result">
+            <div class="yield-display">
+                <div id="result-label" style="font-size:1.1em;color:#555;margin-bottom:5px;">எதிர்பார்க்கப்படும் விளைச்சல்</div>
+                <div class="yield-number" id="yield-value">0</div>
+                <div class="yield-unit">kg / hectare</div>
+            </div>
+            <div>
+                <h3 id="rec-title" style="color:#1a4a1a;margin-bottom:15px;">📌 பரிந்துரைகள்</h3>
+                <div id="rec-list"></div>
+            </div>
+        </div>
+        <div class="footer">🌾 AI Crop Yield Prediction | Government of Odisha | Electronics & IT Department</div>
+    </div>
+
+    <script>
+        let currentLang = 'ta';
+
+        const crops = {
+            ta: [
+                {v:'rice', t:'நெல் (Rice)'}, {v:'wheat', t:'கோதுமை (Wheat)'},
+                {v:'maize', t:'மக்காச்சோளம் (Maize)'}, {v:'sugarcane', t:'கரும்பு (Sugarcane)'},
+                {v:'cotton', t:'பருத்தி (Cotton)'}, {v:'onion', t:'வெங்காயம் (Onion)'},
+                {v:'banana', t:'வாழை (Banana)'}, {v:'coconut', t:'தேங்காய் (Coconut)'},
+                {v:'groundnut', t:'நிலக்கடலை (Groundnut)'}, {v:'turmeric', t:'மஞ்சள் (Turmeric)'},
+                {v:'chilli', t:'மிளகாய் (Chilli)'}, {v:'soybean', t:'சோயா (Soybean)'}
+            ],
+            en: [
+                {v:'rice', t:'Rice'}, {v:'wheat', t:'Wheat'},
+                {v:'maize', t:'Maize'}, {v:'sugarcane', t:'Sugarcane'},
+                {v:'cotton', t:'Cotton'}, {v:'onion', t:'Onion'},
+                {v:'banana', t:'Banana'}, {v:'coconut', t:'Coconut'},
+                {v:'groundnut', t:'Groundnut'}, {v:'turmeric', t:'Turmeric'},
+                {v:'chilli', t:'Chilli'}, {v:'soybean', t:'Soybean'}
+            ]
+        };
+
+        const text = {
+            ta: {
+                title: '🌾 AI பயிர் விளைச்சல் கணிப்பு',
+                subtitle: 'உங்கள் பயிரின் விளைச்சலை AI மூலம் கணிக்குங்கள்',
+                formTitle: '📋 பயிர் தகவல்களை உள்ளிடுங்கள்',
+                lCrop: '🌱 பயிர் வகை', lRain: '🌧️ மழையளவு (mm)',
+                lTemp: '🌡️ வெப்பநிலை (C)', lHum: '💧 ஈரப்பதம் (%)',
+                lPh: '🌱 மண் pH', lFert: '🌿 உரம் (kg/hectare)',
+                btn: '🔍 விளைச்சலை கணிக்க', resultLabel: 'எதிர்பார்க்கப்படும் விளைச்சல்',
+                recTitle: '📌 பரிந்துரைகள்',
+                low_rain: '💧 மழை குறைவு - நீர்ப்பாசனம் அதிகப்படுத்துங்க',
+                high_rain: '⚠️ மழை அதிகம் - Drainage சரிபாருங்க',
+                high_temp: '🌡️ வெப்பம் அதிகம் - Shade net பயன்படுத்துங்க',
+                low_temp: '❄️ குளிர் அதிகம் - பயிரை பாதுகாங்க',
+                low_hum: '💦 ஈரப்பதம் குறைவு - Mulching பண்ணுங்க',
+                acid: '🌱 மண் அமிலம் அதிகம் - Lime போடுங்க',
+                alka: '🌱 மண் காரம் அதிகம் - Sulfur போடுங்க',
+                low_fert: '🌿 உரம் குறைவு - NPK உரம் போடுங்க',
+                good: '✅ அனைத்தும் சரி - நல்ல விளைச்சல் எதிர்பார்க்கலாம்!'
+            },
+            en: {
+                title: '🌾 Agricultural Yield Prediction',
+                subtitle: 'Future Ready Smart Agriculture',
+                formTitle: '📋 Enter Crop Details',
+                lCrop: '🌱 Crop Type', lRain: '🌧️ Rainfall (mm)',
+                lTemp: '🌡️ Temperature (C)', lHum: '💧 Humidity (%)',
+                lPh: '🌱 Soil pH', lFert: '🌿 Fertilizer (kg/hectare)',
+                btn: '🔍 Predict Yield', resultLabel: 'Expected Yield',
+                recTitle: '📌 Recommendations',
+                low_rain: '💧 Low rainfall - Increase irrigation',
+                high_rain: '⚠️ Heavy rainfall - Check drainage',
+                high_temp: '🌡️ High temperature - Use shade net',
+                low_temp: '❄️ Low temperature - Protect crops',
+                low_hum: '💦 Low humidity - Try mulching',
+                acid: '🌱 Soil acidic - Add lime',
+                alka: '🌱 Soil alkaline - Add sulfur',
+                low_fert: '🌿 Low fertilizer - Increase NPK',
+                good: '✅ All good - Expect great harvest!'
+            }
+        };
+
+        function loadCrops(lang) {
+            const select = document.getElementById('crop');
+            select.innerHTML = '';
+            crops[lang].forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.v;
+                opt.text = c.t;
+                select.appendChild(opt);
+            });
+        }
+
+        function setLang(lang, btn) {
+            currentLang = lang;
+            const t = text[lang];
+            document.getElementById('title').textContent = t.title;
+            document.getElementById('subtitle').textContent = t.subtitle;
+            document.getElementById('form-title').textContent = t.formTitle;
+            document.getElementById('l-crop').textContent = t.lCrop;
+            document.getElementById('l-rain').textContent = t.lRain;
+            document.getElementById('l-temp').textContent = t.lTemp;
+            document.getElementById('l-hum').textContent = t.lHum;
+            document.getElementById('l-ph').textContent = t.lPh;
+            document.getElementById('l-fert').textContent = t.lFert;
+            document.getElementById('btn-predict').textContent = t.btn;
+            document.getElementById('result-label').textContent = t.resultLabel;
+            document.getElementById('rec-title').textContent = t.recTitle;
+            loadCrops(lang);
+            document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        async function predict() {
+            const data = {
+                crop: document.getElementById('crop').value,
+                rainfall: document.getElementById('rainfall').value,
+                temperature: document.getElementById('temperature').value,
+                humidity: document.getElementById('humidity').value,
+                soil_ph: document.getElementById('soil_ph').value,
+                fertilizer: document.getElementById('fertilizer').value,
+                lang: currentLang
+            };
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                document.getElementById('yield-value').textContent = result.predicted_yield.toLocaleString();
+                const t = text[currentLang];
+                const recList = document.getElementById('rec-list');
+                recList.innerHTML = '';
+                result.recommendations.forEach(rec => {
+                    recList.innerHTML += `<div class="rec-item">${t[rec]}</div>`;
+                });
+                document.getElementById('result').style.display = 'block';
+            } catch(error) {
+                alert('Error! app.py running-a check pannunga!');
+            }
+        }
+
+        loadCrops('ta');
+    </script>
+</body>// "Use My Location" button click panna
+fetch('/get-location')
+  .then(res => res.json())
+  .then(data => {
+    if(data.success) {
+      // Weather auto fill pannanum
+      fetch('/get-weather', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data.location)
+      })
+    }
+  })
+</html>
